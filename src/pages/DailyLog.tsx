@@ -8,24 +8,55 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { CheckCircle } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { useQuery, useMutation } from "@tanstack/react-query";
 
 const DailyLog = () => {
+  const { user } = useAuth();
   const [submitted, setSubmitted] = useState(false);
   const [form, setForm] = useState({
-    farm: "",
+    farm_id: "",
     sickCount: "",
     deathCount: "",
     feedChange: "no",
     notes: "",
   });
 
+  const { data: farms = [] } = useQuery({
+    queryKey: ["farms"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("farms").select("id, name");
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from("daily_logs").insert({
+        farm_id: form.farm_id,
+        user_id: user!.id,
+        sick_count: parseInt(form.sickCount),
+        death_count: parseInt(form.deathCount),
+        feed_change: form.feedChange,
+        notes: form.notes || null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setSubmitted(true);
+      toast.success("Daily log saved!");
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+
   const handleSubmit = () => {
-    if (!form.farm || !form.sickCount || !form.deathCount) {
+    if (!form.farm_id || !form.sickCount || !form.deathCount) {
       toast.error("Please fill all required fields");
       return;
     }
-    setSubmitted(true);
-    toast.success("Daily log saved!");
+    saveMutation.mutate();
   };
 
   if (submitted) {
@@ -40,7 +71,7 @@ const DailyLog = () => {
         </div>
         <h2 className="text-xl font-extrabold text-foreground">Log Saved!</h2>
         <p className="text-sm text-muted-foreground max-w-xs">Your daily health log has been recorded successfully.</p>
-        <Button onClick={() => { setSubmitted(false); setForm({ farm: "", sickCount: "", deathCount: "", feedChange: "no", notes: "" }); }} className="rounded-xl mt-4">
+        <Button onClick={() => { setSubmitted(false); setForm({ farm_id: "", sickCount: "", deathCount: "", feedChange: "no", notes: "" }); }} className="rounded-xl mt-4">
           Log Another
         </Button>
       </motion.div>
@@ -54,11 +85,12 @@ const DailyLog = () => {
       <div className="bg-card rounded-2xl p-5 border border-border space-y-5">
         <div>
           <Label className="text-sm font-bold">Farm *</Label>
-          <Select value={form.farm} onValueChange={v => setForm({ ...form, farm: v })}>
+          <Select value={form.farm_id} onValueChange={v => setForm({ ...form, farm_id: v })}>
             <SelectTrigger className="rounded-xl mt-1.5"><SelectValue placeholder="Select farm" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="green-valley">Green Valley Farm</SelectItem>
-              <SelectItem value="sunrise">Sunrise Poultry</SelectItem>
+              {farms.map(f => (
+                <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -92,8 +124,8 @@ const DailyLog = () => {
           <Textarea placeholder="Any observations, symptoms, or concerns..." value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} className="rounded-xl mt-1.5 min-h-[80px]" />
         </div>
 
-        <Button onClick={handleSubmit} className="w-full rounded-xl h-12 text-base font-bold">
-          Save Daily Log
+        <Button onClick={handleSubmit} disabled={saveMutation.isPending} className="w-full rounded-xl h-12 text-base font-bold">
+          {saveMutation.isPending ? "Saving..." : "Save Daily Log"}
         </Button>
       </div>
     </motion.div>
