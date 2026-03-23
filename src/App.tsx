@@ -44,6 +44,7 @@ const AppRoutes = () => {
             <Route path="/livestock" element={<ProtectedRoute><Livestock /></ProtectedRoute>} />
             <Route path="/daily-log" element={<ProtectedRoute><DailyLog /></ProtectedRoute>} />
             <Route path="/biosecurity" element={<ProtectedRoute><Biosecurity /></ProtectedRoute>} />
+            <Route path="/ai-search" element={<ProtectedRoute><AiSearch /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </main>
