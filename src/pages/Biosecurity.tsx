@@ -1,9 +1,14 @@
 import { useState } from "react";
 import PageHeader from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
-import { Shield, CheckCircle } from "lucide-react";
+import { Shield } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { useQuery, useMutation } from "@tanstack/react-query";
 
 const questions = [
   { id: "visitors", text: "Did visitors enter the farm today?", riskWeight: 15 },
@@ -17,26 +22,55 @@ const questions = [
 ];
 
 const Biosecurity = () => {
+  const { user } = useAuth();
   const [answers, setAnswers] = useState<Record<string, boolean | null>>({});
   const [showResult, setShowResult] = useState(false);
+  const [farmId, setFarmId] = useState("");
+
+  const { data: farms = [] } = useQuery({
+    queryKey: ["farms"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("farms").select("id, name");
+      if (error) throw error;
+      return data;
+    },
+  });
 
   const allAnswered = questions.every(q => answers[q.id] !== undefined && answers[q.id] !== null);
 
   const calculateScore = () => {
-    let score = 50; // baseline
+    let score = 50;
     questions.forEach(q => {
       const answer = answers[q.id];
       if (answer === true) score += q.riskWeight;
-      if (answer === false && q.inverted) score -= q.riskWeight; // not doing protective measure increases risk
+      if (answer === false && q.inverted) score -= q.riskWeight;
     });
     return Math.max(0, Math.min(100, score));
   };
 
+  const saveMutation = useMutation({
+    mutationFn: async (score: number) => {
+      const { error } = await supabase.from("risk_assessments").insert({
+        farm_id: farmId,
+        user_id: user!.id,
+        score,
+        checklist_responses: answers,
+      });
+      if (error) throw error;
+    },
+  });
+
   const handleSubmit = () => {
+    if (!farmId) {
+      toast.error("Please select a farm");
+      return;
+    }
     if (!allAnswered) {
       toast.error("Please answer all questions");
       return;
     }
+    const score = calculateScore();
+    saveMutation.mutate(score);
     setShowResult(true);
     toast.success("Assessment complete!");
   };
@@ -68,7 +102,7 @@ const Biosecurity = () => {
             {answers.new_animals && !answers.quarantine && <p className="text-xs text-muted-foreground">• Quarantine all newly introduced animals</p>}
             {score < 30 && <p className="text-xs text-muted-foreground">• Great job! Continue current practices.</p>}
           </div>
-          <Button onClick={() => { setShowResult(false); setAnswers({}); }} className="rounded-xl w-full mt-4">
+          <Button onClick={() => { setShowResult(false); setAnswers({}); setFarmId(""); }} className="rounded-xl w-full mt-4">
             Retake Assessment
           </Button>
         </div>
@@ -79,6 +113,19 @@ const Biosecurity = () => {
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
       <PageHeader title="Biosecurity Check" subtitle="Answer all questions honestly" />
+
+      <div className="bg-card rounded-2xl p-4 border border-border">
+        <Label className="text-sm font-bold">Select Farm *</Label>
+        <Select value={farmId} onValueChange={setFarmId}>
+          <SelectTrigger className="rounded-xl mt-1.5"><SelectValue placeholder="Select farm" /></SelectTrigger>
+          <SelectContent>
+            {farms.map(f => (
+              <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
       <div className="space-y-3">
         {questions.map((q, i) => (
           <motion.div
@@ -107,7 +154,7 @@ const Biosecurity = () => {
           </motion.div>
         ))}
       </div>
-      <Button onClick={handleSubmit} disabled={!allAnswered} className="w-full rounded-xl h-12 text-base font-bold">
+      <Button onClick={handleSubmit} disabled={!allAnswered || !farmId} className="w-full rounded-xl h-12 text-base font-bold">
         Calculate Risk Score
       </Button>
     </motion.div>

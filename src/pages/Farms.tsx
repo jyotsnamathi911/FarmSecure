@@ -8,34 +8,50 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-
-interface Farm {
-  id: string;
-  name: string;
-  type: string;
-  location: string;
-  livestockCount: number;
-}
-
-const initialFarms: Farm[] = [
-  { id: "1", name: "Green Valley Farm", type: "Cattle", location: "Nairobi County", livestockCount: 150 },
-  { id: "2", name: "Sunrise Poultry", type: "Poultry", location: "Kiambu County", livestockCount: 98 },
-];
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 const Farms = () => {
-  const [farms, setFarms] = useState<Farm[]>(initialFarms);
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [newFarm, setNewFarm] = useState({ name: "", type: "", location: "" });
+
+  const { data: farms = [], isLoading } = useQuery({
+    queryKey: ["farms"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("farms").select("*").order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const addFarm = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from("farms").insert({
+        name: newFarm.name,
+        type: newFarm.type,
+        location: newFarm.location,
+        user_id: user!.id,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["farms"] });
+      setNewFarm({ name: "", type: "", location: "" });
+      setOpen(false);
+      toast.success("Farm added successfully!");
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
 
   const handleAdd = () => {
     if (!newFarm.name || !newFarm.type || !newFarm.location) {
       toast.error("Please fill all fields");
       return;
     }
-    setFarms([...farms, { ...newFarm, id: Date.now().toString(), livestockCount: 0 }]);
-    setNewFarm({ name: "", type: "", location: "" });
-    setOpen(false);
-    toast.success("Farm added successfully!");
+    addFarm.mutate();
   };
 
   return (
@@ -77,38 +93,47 @@ const Farms = () => {
                   <Label>Location</Label>
                   <Input placeholder="e.g. Nairobi County" value={newFarm.location} onChange={e => setNewFarm({ ...newFarm, location: e.target.value })} className="rounded-xl mt-1" />
                 </div>
-                <Button onClick={handleAdd} className="w-full rounded-xl">Add Farm</Button>
+                <Button onClick={handleAdd} disabled={addFarm.isPending} className="w-full rounded-xl">
+                  {addFarm.isPending ? "Adding..." : "Add Farm"}
+                </Button>
               </div>
             </DialogContent>
           </Dialog>
         }
       />
 
-      <div className="space-y-3">
-        {farms.map((farm, i) => (
-          <motion.div
-            key={farm.id}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.05 }}
-            className="bg-card rounded-2xl p-4 border border-border"
-          >
-            <div className="flex items-start justify-between">
-              <div>
-                <h3 className="font-bold text-foreground">{farm.name}</h3>
-                <div className="flex items-center gap-1.5 mt-1 text-xs text-muted-foreground">
-                  <MapPin className="w-3 h-3" /> {farm.location}
+      {isLoading ? (
+        <div className="text-center text-muted-foreground py-10">Loading farms...</div>
+      ) : (
+        <div className="space-y-3">
+          {farms.map((farm, i) => (
+            <motion.div
+              key={farm.id}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.05 }}
+              className="bg-card rounded-2xl p-4 border border-border"
+            >
+              <div className="flex items-start justify-between">
+                <div>
+                  <h3 className="font-bold text-foreground">{farm.name}</h3>
+                  <div className="flex items-center gap-1.5 mt-1 text-xs text-muted-foreground">
+                    <MapPin className="w-3 h-3" /> {farm.location}
+                  </div>
                 </div>
+                <span className="text-xs font-semibold bg-primary/10 text-primary px-2.5 py-1 rounded-full">{farm.type}</span>
               </div>
-              <span className="text-xs font-semibold bg-primary/10 text-primary px-2.5 py-1 rounded-full">{farm.type}</span>
-            </div>
-            <div className="flex items-center gap-1.5 mt-3 text-sm text-muted-foreground">
-              <Cow className="w-4 h-4" />
-              <span className="font-semibold">{farm.livestockCount}</span> head
-            </div>
-          </motion.div>
-        ))}
-      </div>
+              <div className="flex items-center gap-1.5 mt-3 text-sm text-muted-foreground">
+                <Cow className="w-4 h-4" />
+                <span className="font-semibold">{farm.livestock_count}</span> head
+              </div>
+            </motion.div>
+          ))}
+          {farms.length === 0 && (
+            <p className="text-center text-muted-foreground py-10">No farms yet. Add your first farm!</p>
+          )}
+        </div>
+      )}
     </div>
   );
 };
