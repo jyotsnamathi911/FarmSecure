@@ -36,11 +36,11 @@ serve(async (req) => {
 
     // Fetch user's data for in-context learning
     const [farmsRes, livestockRes, logsRes, alertsRes, riskRes] = await Promise.all([
-      supabase.from("farms").select("*"),
-      supabase.from("livestock").select("*"),
-      supabase.from("daily_logs").select("*").order("log_date", { ascending: false }).limit(50),
-      supabase.from("alerts").select("*").order("created_at", { ascending: false }).limit(20),
-      supabase.from("risk_assessments").select("*").order("created_at", { ascending: false }).limit(10),
+      userClient.from("farms").select("*"),
+      userClient.from("livestock").select("*"),
+      userClient.from("daily_logs").select("*").order("log_date", { ascending: false }).limit(50),
+      userClient.from("alerts").select("*").order("created_at", { ascending: false }).limit(20),
+      userClient.from("risk_assessments").select("*").order("created_at", { ascending: false }).limit(10),
     ]);
 
     const context = JSON.stringify({
