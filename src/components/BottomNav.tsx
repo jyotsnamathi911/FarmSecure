@@ -1,10 +1,10 @@
-import { Home, Warehouse, Bug as Cow, ClipboardList, Shield } from "lucide-react";
+import { Home, Warehouse, Bug as Cow, ClipboardList, Shield, Sparkles } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 const navItems = [
   { path: "/", icon: Home, label: "Home" },
   { path: "/farms", icon: Warehouse, label: "Farms" },
-  { path: "/livestock", icon: Cow, label: "Livestock" },
+  { path: "/ai-search", icon: Sparkles, label: "AI" },
   { path: "/daily-log", icon: ClipboardList, label: "Log" },
   { path: "/biosecurity", icon: Shield, label: "Risk" },
 ];

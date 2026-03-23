@@ -10,6 +10,7 @@ import Farms from "./pages/Farms";
 import Livestock from "./pages/Livestock";
 import DailyLog from "./pages/DailyLog";
 import Biosecurity from "./pages/Biosecurity";
+import AiSearch from "./pages/AiSearch";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
 
